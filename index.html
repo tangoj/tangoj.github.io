@@ -1,0 +1,1057 @@
+<!DOCTYPE html>
+<!-- MIT License
+Copyright (c) 2025-2026 Valentyn Kolesnikov <0009-0003-9608-3364@orcid.org>
+-->
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="description" content="Play Tango, a free sun and moon logic puzzle. Fill 4×4, 6×6 or 8×8 grids, each with exactly one solution. No sign-up, right in your browser.">
+<meta name="theme-color" content="#667eea">
+<title>Tango - Logic Puzzle Game</title>
+<link rel="icon" id="favicon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23667eea'/%3E%3Ccircle cx='32' cy='32' r='20' fill='%23ffd166'/%3E%3Cpath d='M32 12a20 20 0 0 1 0 40z' fill='%232d2a5a'/%3E%3C/svg%3E">
+<style>
+    :root {
+        color-scheme: light dark;
+        --accent: #5a6fdc;
+        --accent-2: #764ba2;
+        --surface: #ffffff;
+        --surface-2: #f3f4fa;
+        --text: #2b2d42;
+        --muted: #62667f;
+        --line: #d9dbe8;
+        --cell: #ffffff;
+        --clue: #e3e6f5;
+        --error: #d63031;
+        --link: #4a5fcc;
+    }
+
+    @media (prefers-color-scheme: dark) {
+        :root {
+            --surface: #1f2133;
+            --surface-2: #2a2d44;
+            --text: #eef0fb;
+            --muted: #a9aec9;
+            --line: #444966;
+            --cell: #262940;
+            --clue: #3b4062;
+            --error: #ff7675;
+            --link: #a5b3ff;
+        }
+    }
+
+    * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+        -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+        height: 100vh;
+        height: 100dvh;
+        font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+        color: var(--text);
+        background: linear-gradient(135deg, #667eea, #764ba2);
+        display: flex;
+        justify-content: center;
+    }
+
+    button, input { font: inherit; color: inherit; }
+    button { cursor: pointer; touch-action: manipulation; }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    :focus-visible {
+        outline: 3px solid #ff9f43;
+        outline-offset: 2px;
+    }
+
+    .container {
+        width: 100%;
+        max-width: 720px;
+        height: 100%;
+        background: var(--surface);
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        padding: 12px;
+        overflow-y: auto;
+    }
+
+    /* Header */
+    .header, .player-row, .difficulty, .stats, .controls, .status { flex-shrink: 0; }
+
+    .header {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+    }
+
+    .header img { width: 34px; height: 34px; }
+
+    .header h1 {
+        font-size: 1.5rem;
+        letter-spacing: 1px;
+        margin-right: auto;
+    }
+
+    .btn {
+        min-height: 40px;
+        padding: 8px 12px;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        background: var(--surface-2);
+        font-weight: 600;
+        font-size: 0.9rem;
+        white-space: nowrap;
+    }
+
+    .btn:hover:not(:disabled) { border-color: var(--accent); }
+
+    .btn.primary {
+        background: linear-gradient(135deg, var(--accent), var(--accent-2));
+        border-color: transparent;
+        color: #fff;
+    }
+
+    .btn.danger { color: var(--error); }
+
+    /* Player name */
+    .player-row {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        font-size: 0.9rem;
+        font-weight: 600;
+    }
+
+    .name-input {
+        flex: 1;
+        min-width: 0;
+        min-height: 40px;
+        padding: 6px 12px;
+        font-size: 1rem;
+        font-weight: 400;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        background: var(--surface-2);
+    }
+
+    .name-input::placeholder { color: var(--muted); opacity: 1; }
+
+    /* Difficulty and leaderboard tabs */
+    .difficulty, .tabs {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 8px;
+    }
+
+    .difficulty .btn, .tabs .btn { padding-inline: 4px; }
+
+    .btn[aria-pressed="true"] {
+        background: var(--accent);
+        border-color: var(--accent);
+        color: #fff;
+    }
+
+    /* Stats */
+    .stats {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        text-align: center;
+    }
+
+    .stats dt { font-size: 0.75rem; color: var(--muted); }
+
+    .stats dd {
+        font-size: 1.2rem;
+        font-weight: 700;
+        font-variant-numeric: tabular-nums;
+    }
+
+    .status {
+        min-height: 1.5em;
+        text-align: center;
+        font-size: 0.9rem;
+        font-weight: 600;
+        color: var(--muted);
+    }
+
+    .status.success { color: #219a62; }
+    .status.error { color: var(--error); }
+
+    /* Board */
+    .game-area {
+        flex: 1 0 250px;
+        min-height: 250px;
+        container-type: size;
+        display: grid;
+        place-items: center;
+    }
+
+    .board {
+        --n: 4;
+        --gap: 6px;
+        width: min(100cqw, 100cqh, 540px);
+        aspect-ratio: 1;
+        display: grid;
+        grid-template-columns: repeat(var(--n), minmax(0, 1fr));
+        grid-template-rows: repeat(var(--n), minmax(0, 1fr));
+        gap: var(--gap);
+    }
+
+    .cell {
+        position: relative;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 0;
+        min-height: 0;
+        border: 2px solid var(--line);
+        border-radius: 8px;
+        background: var(--cell);
+        font-size: calc(min(100cqw, 100cqh, 540px) / var(--n) * 0.46);
+        line-height: 1;
+        user-select: none;
+        -webkit-user-select: none;
+        transition: background-color 0.15s, border-color 0.15s;
+    }
+
+    .cell:not(.locked):hover { border-color: var(--accent); }
+    .cell.sun { background: #ffe3b0; border-color: #f0a840; }
+    .cell.moon { background: #5b62b8; border-color: #444a9a; }
+
+    .cell.locked {
+        cursor: default;
+        background: var(--clue);
+        border-color: transparent;
+    }
+
+    .cell.hinted { border: 2px dashed var(--accent); }
+
+    .cell.conflict {
+        border: 2px solid var(--error);
+        box-shadow: inset 0 0 0 2px var(--error);
+    }
+
+    .mark {
+        --size: clamp(16px, calc(min(100cqw, 100cqh, 540px) / var(--n) * 0.32), 28px);
+        position: absolute;
+        z-index: 2;
+        width: var(--size);
+        height: var(--size);
+        display: grid;
+        place-items: center;
+        border-radius: 50%;
+        background: var(--surface);
+        border: 1px solid var(--line);
+        color: var(--text);
+        font-size: calc(var(--size) * 0.75);
+        font-weight: 700;
+        pointer-events: none;
+    }
+
+    /* 2px accounts for the cell border */
+    .mark.right {
+        top: 50%;
+        right: calc(var(--gap) / -2 - 2px);
+        transform: translate(50%, -50%);
+    }
+
+    .mark.below {
+        left: 50%;
+        bottom: calc(var(--gap) / -2 - 2px);
+        transform: translate(-50%, 50%);
+    }
+
+    .board.solved .cell { animation: pop 0.4s; }
+
+    @keyframes pop { 50% { filter: brightness(1.2); } }
+
+    /* Controls */
+    .controls {
+        display: grid;
+        grid-template-columns: repeat(5, 1fr);
+        gap: 8px;
+    }
+
+    .controls .btn { padding-inline: 4px; }
+
+    /* Dialogs */
+    dialog {
+        margin: auto;
+        width: min(460px, calc(100vw - 24px));
+        max-height: 88vh;
+        border: 0;
+        border-radius: 14px;
+        background: var(--surface);
+        color: var(--text);
+        overflow-y: auto;
+    }
+
+    dialog::backdrop { background: rgba(10, 10, 30, 0.6); }
+
+    .dialog-body {
+        padding: 22px;
+        display: grid;
+        gap: 14px;
+    }
+
+    .dialog-body h3 { font-size: 1rem; }
+
+    .dialog-body ul {
+        padding-left: 20px;
+        display: grid;
+        gap: 6px;
+        line-height: 1.45;
+    }
+
+    .dialog-actions {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 10px;
+    }
+
+    .field { display: grid; gap: 6px; font-weight: 600; font-size: 0.9rem; }
+
+    .scores { list-style: none; }
+
+    ul.scores, ol.scores { padding: 0; display: block; }
+
+    .scores li {
+        display: grid;
+        grid-template-columns: 2em minmax(0, 1fr) auto;
+        gap: 8px;
+        align-items: center;
+        padding: 9px 0;
+        border-bottom: 1px solid var(--line);
+    }
+
+    .scores li:last-child { border-bottom: 0; }
+    .scores .latest { color: var(--link); }
+    .score-name { font-weight: 600; overflow-wrap: anywhere; }
+    .score-time { font-weight: 700; text-align: right; }
+    .small { font-size: 0.8rem; color: var(--muted); font-weight: 400; }
+    .empty { text-align: center; color: var(--muted); padding: 20px 0; }
+
+    @media (max-width: 480px) {
+        .container { gap: 8px; padding: 10px; }
+        .controls { gap: 5px; }
+        .controls .btn { font-size: 0.8rem; }
+        .board { --gap: 4px; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        * { animation: none !important; transition: none !important; }
+    }
+</style>
+</head>
+<body>
+<main class="container">
+    <header class="header">
+        <img id="logo" alt="">
+        <h1>TANGO</h1>
+        <button class="btn" id="rulesBtn">Rules</button>
+        <button class="btn" id="scoresBtn">🏆 Scores</button>
+    </header>
+
+    <label class="player-row">
+        Player
+        <input class="name-input" id="playerName" type="text" maxlength="20"
+               placeholder="Your name (optional)" autocomplete="nickname" spellcheck="false">
+    </label>
+
+    <div class="difficulty" role="group" aria-label="Difficulty">
+        <button class="btn" data-difficulty="easy">Easy 4×4</button>
+        <button class="btn" data-difficulty="medium">Medium 6×6</button>
+        <button class="btn" data-difficulty="hard">Hard 8×8</button>
+    </div>
+
+    <dl class="stats">
+        <div><dt>Time</dt><dd id="timer">0:00</dd></div>
+        <div><dt>Moves</dt><dd id="moves">0</dd></div>
+        <div><dt>Filled</dt><dd id="filled">0%</dd></div>
+    </dl>
+
+    <div class="status" id="status" role="status"></div>
+
+    <div class="game-area">
+        <div class="board" id="board" role="group" aria-label="Puzzle board"></div>
+    </div>
+
+    <div class="controls">
+        <button class="btn" id="undoBtn">Undo</button>
+        <button class="btn" id="resetBtn">Reset</button>
+        <button class="btn" id="hintBtn">Hint</button>
+        <button class="btn" id="checkBtn">Check</button>
+        <button class="btn primary" id="newBtn">New</button>
+    </div>
+</main>
+
+<dialog id="rulesDialog" aria-labelledby="rulesTitle">
+    <div class="dialog-body">
+        <h2 id="rulesTitle">How to play</h2>
+        <p>Fill every cell with a sun ☀️ or a moon 🌙.</p>
+        <ul>
+            <li>No more than 2 of the same symbol in a row, across or down.</li>
+            <li>Each row and column has equal numbers of suns and moons.</li>
+            <li><strong>=</strong> between two cells means they match.</li>
+            <li><strong>×</strong> between two cells means they differ.</li>
+        </ul>
+        <h3>Controls</h3>
+        <ul>
+            <li>Click or tap to cycle: empty, sun, moon. Right-click cycles backward.</li>
+            <li>Keyboard: arrows to move, S for sun, M for moon, Delete to clear, Ctrl+Z to undo.</li>
+            <li>Shaded cells are clues and cannot be changed.</li>
+            <li>Broken rules are outlined in red after a short pause.</li>
+            <li>Hint fixes a wrong cell first, or fills an empty one.</li>
+        </ul>
+        <button class="btn primary" data-close>Got it</button>
+    </div>
+</dialog>
+
+<dialog id="scoresDialog" aria-labelledby="scoresTitle">
+    <div class="dialog-body">
+        <h2 id="scoresTitle">Leaderboard</h2>
+        <div class="tabs" role="group" aria-label="Leaderboard difficulty">
+            <button class="btn" data-tab="easy">Easy</button>
+            <button class="btn" data-tab="medium">Medium</button>
+            <button class="btn" data-tab="hard">Hard</button>
+        </div>
+        <ol class="scores" id="scoreList"></ol>
+        <div class="dialog-actions">
+            <button class="btn danger" id="clearScoresBtn">Clear all scores</button>
+            <button class="btn primary" data-close>Close</button>
+        </div>
+    </div>
+</dialog>
+
+<dialog id="winDialog" aria-labelledby="winTitle">
+    <div class="dialog-body">
+        <h2 id="winTitle">🎉 Puzzle solved!</h2>
+        <dl class="stats">
+            <div><dt>Time</dt><dd id="finalTime"></dd></div>
+            <div><dt>Moves</dt><dd id="finalMoves"></dd></div>
+            <div><dt>Hints</dt><dd id="finalHints"></dd></div>
+        </dl>
+        <label class="field">
+            Name for the leaderboard (optional)
+            <input class="name-input" id="winName" type="text" maxlength="20"
+                   placeholder="Player" autocomplete="nickname" spellcheck="false">
+        </label>
+        <div class="dialog-actions">
+            <button class="btn" id="viewScoresBtn">View scores</button>
+            <button class="btn primary" id="playAgainBtn">Play again</button>
+        </div>
+    </div>
+</dialog>
+
+<script>
+(() => {
+    'use strict';
+
+    const EMPTY = 0, SUN = 1, MOON = 2;
+    const SYMBOL = ['', '☀️', '🌙'];
+    const SYMBOL_NAME = ['empty', 'sun', 'moon'];
+
+    const LEVELS = {
+        easy:   { size: 4, marks: 4,  remove: 11 },
+        medium: { size: 6, marks: 9,  remove: 26 },
+        hard:   { size: 8, marks: 14, remove: 44 }
+    };
+
+    const KEYS = {
+        game: 'tangoGameState',
+        scores: 'tangoLeaderboard',
+        name: 'tangoPlayerName'
+    };
+
+    const $ = id => document.getElementById(id);
+
+    let state = null;
+    let runningSince = null;
+    let conflictTimer = null;
+    let statusTimer = null;
+    let scoreTab = 'easy';
+    let latestScoreId = null;
+
+    /* ---------- Storage ---------- */
+
+    const store = {
+        get(key, fallback) {
+            try {
+                return JSON.parse(localStorage.getItem(key)) ?? fallback;
+            } catch {
+                return fallback;
+            }
+        },
+        set(key, value) {
+            try {
+                localStorage.setItem(key, JSON.stringify(value));
+            } catch { /* Storage may be blocked; the game still works. */ }
+        }
+    };
+
+    /* ---------- Puzzle generation ---------- */
+
+    function shuffle(list) {
+        for (let i = list.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [list[i], list[j]] = [list[j], list[i]];
+        }
+        return list;
+    }
+
+    // Every balanced row with no three matching symbols together.
+    function rowPatterns(n) {
+        const result = [];
+        for (let bits = 0; bits < 2 ** n; bits++) {
+            const row = Array.from({ length: n }, (_, i) => (bits >> i) & 1 ? SUN : MOON);
+            const balanced = row.filter(v => v === SUN).length === n / 2;
+            const triple = row.some((v, i) => i > 1 && v === row[i - 1] && v === row[i - 2]);
+            if (balanced && !triple) result.push(row);
+        }
+        return result;
+    }
+
+    const PATTERNS = { 4: rowPatterns(4), 6: rowPatterns(6), 8: rowPatterns(8) };
+
+    // Returns up to `limit` solutions, as flat arrays.
+    function solve(n, givens, marks, limit, random = false) {
+        const rowOf = i => Math.floor(i / n);
+
+        const candidates = Array.from({ length: n }, (_, r) => {
+            const across = marks.filter(m => m.b === m.a + 1 && rowOf(m.a) === r);
+            const rows = PATTERNS[n].filter(p =>
+                p.every((v, c) => !givens[r * n + c] || givens[r * n + c] === v) &&
+                across.every(m => (p[m.a % n] === p[m.b % n]) === m.same));
+            return random ? shuffle(rows) : rows;
+        });
+
+        const down = Array.from({ length: n }, (_, r) =>
+            marks.filter(m => m.b === m.a + n && rowOf(m.b) === r));
+
+        const found = [];
+        const grid = [];
+
+        const fits = (p, r) =>
+            p.every((v, c) => {
+                if (r > 1 && grid[r - 1][c] === v && grid[r - 2][c] === v) return false;
+                let count = 1;
+                for (let i = 0; i < r; i++) if (grid[i][c] === v) count++;
+                return count <= n / 2;
+            }) &&
+            down[r].every(m => (grid[r - 1][m.a % n] === p[m.a % n]) === m.same);
+
+        (function place(r) {
+            if (r === n) {
+                found.push(grid.flat());
+                return;
+            }
+            for (const p of candidates[r]) {
+                if (!fits(p, r)) continue;
+                grid[r] = p;
+                place(r + 1);
+                grid.length = r;
+                if (found.length >= limit) return;
+            }
+        })(0);
+
+        return found;
+    }
+
+    function createPuzzle(difficulty) {
+        const { size: n, marks: markCount, remove } = LEVELS[difficulty];
+        const solution = solve(n, Array(n * n).fill(EMPTY), [], 1, true)[0];
+
+        const edges = [];
+        for (let i = 0; i < n * n; i++) {
+            if (i % n < n - 1) edges.push([i, i + 1]);
+            if (i + n < n * n) edges.push([i, i + n]);
+        }
+        const marks = shuffle(edges).slice(0, markCount)
+            .map(([a, b]) => ({ a, b, same: solution[a] === solution[b] }));
+
+        // Remove clues only while the puzzle keeps a single solution.
+        const clues = solution.slice();
+        let removed = 0;
+        for (const i of shuffle([...clues.keys()])) {
+            if (removed === remove) break;
+            clues[i] = EMPTY;
+            if (solve(n, clues, marks, 2).length === 1) removed++;
+            else clues[i] = solution[i];
+        }
+
+        return {
+            version: 2,
+            difficulty,
+            size: n,
+            solution,
+            marks,
+            clues,
+            grid: clues.slice(),
+            hinted: [],
+            history: [],
+            moves: 0,
+            elapsed: 0,
+            solved: false
+        };
+    }
+
+    /* ---------- Timer ---------- */
+
+    const elapsedMs = () =>
+        state.elapsed + (runningSince === null ? 0 : Date.now() - runningSince);
+
+    function pauseTimer() {
+        state.elapsed = elapsedMs();
+        runningSince = null;
+    }
+
+    function resumeTimer() {
+        if (!state.solved && !document.hidden && runningSince === null) {
+            runningSince = Date.now();
+        }
+    }
+
+    function formatTime(totalSeconds) {
+        const minutes = Math.floor(totalSeconds / 60);
+        return `${minutes}:${String(totalSeconds % 60).padStart(2, '0')}`;
+    }
+
+    function showTime() {
+        $('timer').textContent = formatTime(Math.floor(elapsedMs() / 1000));
+    }
+
+    /* ---------- Rendering ---------- */
+
+    function setStatus(text, type = '', duration = 3000) {
+        clearTimeout(statusTimer);
+        $('status').textContent = text;
+        $('status').className = `status ${type}`;
+        if (duration) statusTimer = setTimeout(() => setStatus('', '', 0), duration);
+    }
+
+    const isLocked = i => state.clues[i] !== EMPTY || state.hinted.includes(i);
+
+    function buildBoard() {
+        const board = $('board');
+        board.replaceChildren();
+        board.style.setProperty('--n', state.size);
+
+        state.grid.forEach((_, i) => {
+            const cell = document.createElement('button');
+            cell.type = 'button';
+            cell.className = 'cell';
+            cell.dataset.index = i;
+            cell.tabIndex = i === 0 ? 0 : -1;
+            cell.append(document.createElement('span'));
+            board.append(cell);
+        });
+
+        for (const m of state.marks) {
+            const mark = document.createElement('span');
+            mark.className = `mark ${m.b === m.a + 1 ? 'right' : 'below'}`;
+            mark.textContent = m.same ? '=' : '×';
+            mark.setAttribute('aria-hidden', 'true');
+            board.children[m.a].append(mark);
+        }
+    }
+
+    function describeCell(i) {
+        const n = state.size;
+        const parts = [
+            `Row ${Math.floor(i / n) + 1}, column ${i % n + 1}`,
+            SYMBOL_NAME[state.grid[i]]
+        ];
+        if (isLocked(i)) parts.push('locked');
+        for (const m of state.marks) {
+            if (m.a !== i && m.b !== i) continue;
+            const across = m.b === m.a + 1;
+            const side = m.a === i ? (across ? 'right' : 'below') : (across ? 'left' : 'above');
+            parts.push(`${m.same ? 'same as' : 'different from'} cell ${side}`);
+        }
+        return parts.join(', ');
+    }
+
+    function render() {
+        [...$('board').children].forEach((cell, i) => {
+            const value = state.grid[i];
+            const hinted = state.hinted.includes(i);
+            cell.firstElementChild.textContent = SYMBOL[value];
+            cell.classList.toggle('sun', value === SUN && !isLocked(i));
+            cell.classList.toggle('moon', value === MOON && !isLocked(i));
+            cell.classList.toggle('locked', isLocked(i));
+            cell.classList.toggle('hinted', hinted);
+            cell.setAttribute('aria-disabled', isLocked(i) || state.solved);
+            cell.setAttribute('aria-label', describeCell(i));
+        });
+
+        const filled = state.grid.filter(v => v !== EMPTY).length;
+        $('filled').textContent = `${Math.round(filled / state.grid.length * 100)}%`;
+        $('moves').textContent = state.moves;
+        $('board').classList.toggle('solved', state.solved);
+
+        $('undoBtn').disabled = state.solved || !state.history.length;
+        $('resetBtn').disabled = state.solved;
+        $('hintBtn').disabled = state.solved;
+        $('checkBtn').disabled = state.solved;
+
+        document.querySelectorAll('[data-difficulty]').forEach(btn =>
+            btn.setAttribute('aria-pressed', btn.dataset.difficulty === state.difficulty));
+
+        showTime();
+    }
+
+    /* ---------- Rule checking ---------- */
+
+    function findConflicts() {
+        const { size: n, grid, marks } = state;
+        const bad = new Set();
+        const range = [...Array(n).keys()];
+        const lines = range.flatMap(k => [
+            range.map(j => k * n + j),
+            range.map(j => j * n + k)
+        ]);
+
+        for (const line of lines) {
+            for (let j = 2; j < n; j++) {
+                const trio = line.slice(j - 2, j + 1);
+                if (grid[trio[0]] && trio.every(i => grid[i] === grid[trio[0]])) {
+                    trio.forEach(i => bad.add(i));
+                }
+            }
+            for (const symbol of [SUN, MOON]) {
+                const matches = line.filter(i => grid[i] === symbol);
+                if (matches.length > n / 2) matches.forEach(i => bad.add(i));
+            }
+        }
+
+        for (const { a, b, same } of marks) {
+            if (grid[a] && grid[b] && (grid[a] === grid[b]) !== same) {
+                bad.add(a);
+                bad.add(b);
+            }
+        }
+        return bad;
+    }
+
+    function paintConflicts(bad, onlyRemove = false) {
+        [...$('board').children].forEach((cell, i) => {
+            if (!bad.has(i)) cell.classList.remove('conflict');
+            else if (!onlyRemove) cell.classList.add('conflict');
+        });
+    }
+
+    /* ---------- Game actions ---------- */
+
+    function save() {
+        store.set(KEYS.game, { ...state, elapsed: elapsedMs() });
+    }
+
+    function afterChange() {
+        const bad = findConflicts();
+        clearTimeout(conflictTimer);
+
+        if (!state.grid.includes(EMPTY) && bad.size === 0) {
+            paintConflicts(bad);
+            win();
+            return;
+        }
+
+        // The delay avoids red flashes while cycling through symbols.
+        paintConflicts(bad, true);
+        conflictTimer = setTimeout(() => paintConflicts(findConflicts()), 700);
+        render();
+        save();
+    }
+
+    function setCell(i, value) {
+        if (state.solved || isLocked(i) || state.grid[i] === value) return;
+        state.history.push(state.grid.slice());
+        if (state.history.length > 200) state.history.shift();
+        state.grid[i] = value;
+        state.moves++;
+        afterChange();
+    }
+
+    function undo() {
+        if (state.solved) return;
+        const current = state.grid.join();
+        while (state.history.length) {
+            state.grid = state.history.pop();
+            if (state.grid.join() !== current) break;
+        }
+        afterChange();
+    }
+
+    function reset() {
+        const cleared = state.grid.map((v, i) => isLocked(i) ? v : EMPTY);
+        if (cleared.join() === state.grid.join()) return;
+        state.history.push(state.grid.slice());
+        state.grid = cleared;
+        afterChange();
+        setStatus('Your entries were cleared. Undo brings them back.');
+    }
+
+    function hint() {
+        const { grid, solution } = state;
+        const cells = [...grid.keys()];
+        const wrong = cells.filter(i => grid[i] && grid[i] !== solution[i]);
+        const empty = cells.filter(i => !grid[i]);
+        const pool = wrong.length ? wrong : empty;
+        if (!pool.length) return;
+
+        const i = pool[Math.floor(Math.random() * pool.length)];
+        grid[i] = solution[i];
+        state.history.forEach(old => { old[i] = solution[i]; });
+        state.hinted.push(i);
+        state.moves++;
+        setStatus(wrong.length ? 'Hint: a wrong cell was corrected.' : 'Hint: a cell was filled in.');
+        afterChange();
+    }
+
+    function check() {
+        const bad = findConflicts();
+        paintConflicts(bad);
+        if (bad.size) {
+            setStatus('The outlined cells break a rule.', 'error');
+        } else {
+            const left = state.grid.filter(v => v === EMPTY).length;
+            setStatus(`No broken rules so far. ${left} ${left === 1 ? 'cell' : 'cells'} left.`, 'success');
+        }
+    }
+
+    function newGame(difficulty = state.difficulty) {
+        if (state && !state.solved && state.moves > 0 &&
+            !confirm('Leave this puzzle and start a new one?')) return;
+        clearTimeout(conflictTimer);
+        runningSince = null;
+        state = createPuzzle(difficulty);
+        buildBoard();
+        resumeTimer();
+        render();
+        save();
+        setStatus('', '', 0);
+    }
+
+    function win() {
+        pauseTimer();
+        state.solved = true;
+        render();
+        save();
+
+        const score = {
+            id: `${Date.now()}-${Math.random().toString(36).slice(2)}`,
+            difficulty: state.difficulty,
+            time: Math.floor(state.elapsed / 1000),
+            moves: state.moves,
+            hints: state.hinted.length,
+            date: Date.now(),
+            name: playerName()
+        };
+        latestScoreId = score.id;
+        store.set(KEYS.scores, [...getScores(), score]);
+
+        $('finalTime').textContent = formatTime(score.time);
+        $('finalMoves').textContent = score.moves;
+        $('finalHints').textContent = score.hints;
+        $('winName').value = $('playerName').value;
+        setStatus('Solved! Press New for another puzzle.', 'success', 0);
+        $('winDialog').showModal();
+    }
+
+    /* ---------- Player name and leaderboard ---------- */
+
+    const playerName = () => $('playerName').value.trim().slice(0, 20);
+
+    function getScores() {
+        const scores = store.get(KEYS.scores, []);
+        return Array.isArray(scores) ? scores : [];
+    }
+
+    function friendlyDate(timestamp) {
+        const days = Math.floor((Date.now() - timestamp) / 86400000);
+        if (days < 1) return 'Within the last day';
+        if (days < 30) return `${days} ${days === 1 ? 'day' : 'days'} ago`;
+        return new Date(timestamp).toLocaleDateString();
+    }
+
+    function element(tag, className, text) {
+        const el = document.createElement(tag);
+        el.className = className;
+        el.textContent = text;
+        return el;
+    }
+
+    function renderScores() {
+        document.querySelectorAll('[data-tab]').forEach(btn =>
+            btn.setAttribute('aria-pressed', btn.dataset.tab === scoreTab));
+
+        const scores = getScores()
+            .filter(s => s.difficulty === scoreTab)
+            .sort((a, b) => a.time - b.time || a.moves - b.moves)
+            .slice(0, 10);
+
+        if (!scores.length) {
+            $('scoreList').replaceChildren(
+                element('p', 'empty', 'No scores yet. Solve a puzzle to add one.'));
+            return;
+        }
+
+        // textContent keeps typed names from being treated as HTML.
+        $('scoreList').replaceChildren(...scores.map((s, i) => {
+            const row = document.createElement('li');
+            if (s.id && s.id === latestScoreId) row.className = 'latest';
+
+            const who = element('div', 'score-name', s.name || 'Player');
+            who.append(element('div', 'small', friendlyDate(s.date)));
+
+            const hints = s.hints || 0;
+            const result = element('div', 'score-time', formatTime(s.time));
+            result.append(element('div', 'small',
+                `${s.moves} moves${hints ? `, ${hints} ${hints === 1 ? 'hint' : 'hints'}` : ''}`));
+
+            row.append(element('div', '', ['🥇', '🥈', '🥉'][i] || `${i + 1}.`), who, result);
+            return row;
+        }));
+    }
+
+    function openScores() {
+        scoreTab = state.difficulty;
+        renderScores();
+        $('scoresDialog').showModal();
+    }
+
+    /* ---------- Events ---------- */
+
+    const cellIndex = target => {
+        const cell = target.closest('.cell');
+        return cell ? Number(cell.dataset.index) : -1;
+    };
+
+    function focusCell(i) {
+        [...$('board').children].forEach((cell, k) => { cell.tabIndex = k === i ? 0 : -1; });
+        $('board').children[i].focus();
+    }
+
+    $('board').addEventListener('click', e => {
+        const i = cellIndex(e.target);
+        if (i >= 0) setCell(i, (state.grid[i] + 1) % 3);
+    });
+
+    $('board').addEventListener('contextmenu', e => {
+        const i = cellIndex(e.target);
+        if (i < 0) return;
+        e.preventDefault();
+        setCell(i, (state.grid[i] + 2) % 3);
+    });
+
+    $('board').addEventListener('keydown', e => {
+        const i = cellIndex(e.target);
+        if (i < 0 || e.ctrlKey || e.metaKey || e.altKey) return;
+        const n = state.size;
+        const key = e.key.toLowerCase();
+
+        if (key === 'arrowleft' && i % n > 0) focusCell(i - 1);
+        else if (key === 'arrowright' && i % n < n - 1) focusCell(i + 1);
+        else if (key === 'arrowup' && i >= n) focusCell(i - n);
+        else if (key === 'arrowdown' && i + n < n * n) focusCell(i + n);
+        else if (key === 's') setCell(i, SUN);
+        else if (key === 'm') setCell(i, MOON);
+        else if (key === 'delete' || key === 'backspace') setCell(i, EMPTY);
+        else if (!key.startsWith('arrow')) return;
+        e.preventDefault();
+    });
+
+    document.addEventListener('keydown', e => {
+        const undoKey = (e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'z';
+        if (undoKey && !e.target.closest('input, dialog')) {
+            e.preventDefault();
+            undo();
+        }
+    });
+
+    $('undoBtn').addEventListener('click', undo);
+    $('resetBtn').addEventListener('click', reset);
+    $('hintBtn').addEventListener('click', hint);
+    $('checkBtn').addEventListener('click', check);
+    $('newBtn').addEventListener('click', () => newGame());
+    $('rulesBtn').addEventListener('click', () => $('rulesDialog').showModal());
+    $('scoresBtn').addEventListener('click', openScores);
+
+    document.querySelectorAll('[data-difficulty]').forEach(btn =>
+        btn.addEventListener('click', () => newGame(btn.dataset.difficulty)));
+
+    document.querySelectorAll('[data-tab]').forEach(btn =>
+        btn.addEventListener('click', () => {
+            scoreTab = btn.dataset.tab;
+            renderScores();
+        }));
+
+    $('playerName').addEventListener('input', () => store.set(KEYS.name, playerName()));
+
+    // Editing the name after a win also updates the score just saved.
+    $('winName').addEventListener('input', () => {
+        $('playerName').value = $('winName').value;
+        store.set(KEYS.name, playerName());
+        store.set(KEYS.scores, getScores().map(s =>
+            s.id === latestScoreId ? { ...s, name: playerName() } : s));
+    });
+
+    $('playAgainBtn').addEventListener('click', () => {
+        $('winDialog').close();
+        newGame();
+    });
+
+    $('viewScoresBtn').addEventListener('click', () => {
+        $('winDialog').close();
+        openScores();
+    });
+
+    $('clearScoresBtn').addEventListener('click', () => {
+        if (confirm('Clear scores for all difficulties? This cannot be undone.')) {
+            store.set(KEYS.scores, []);
+            renderScores();
+        }
+    });
+
+    document.querySelectorAll('dialog').forEach(dialog =>
+        dialog.addEventListener('click', e => {
+            if (e.target === dialog || e.target.closest('[data-close]')) dialog.close();
+        }));
+
+    document.addEventListener('visibilitychange', () => {
+        if (document.hidden) {
+            pauseTimer();
+            save();
+        } else {
+            resumeTimer();
+        }
+    });
+
+    window.addEventListener('pagehide', save);
+
+    /* ---------- Start ---------- */
+
+    $('logo').src = $('favicon').href;
+    $('playerName').value = String(store.get(KEYS.name, '')).slice(0, 20);
+
+    const saved = store.get(KEYS.game, null);
+    if (saved?.version === 2 && LEVELS[saved.difficulty] &&
+        saved.grid?.length === saved.size ** 2) {
+        state = saved;
+        buildBoard();
+        resumeTimer();
+        render();
+        paintConflicts(findConflicts());
+        if (state.solved) setStatus('Solved! Press New for another puzzle.', 'success', 0);
+    } else {
+        newGame('easy');
+    }
+
+    setInterval(showTime, 500);
+})();
+</script>
+</body>
+</html>
