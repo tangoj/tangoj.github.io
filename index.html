@@ -2,13 +2,13 @@
 <!-- MIT License
 Copyright (c) 2025-2026 Valentyn Kolesnikov <0009-0003-9608-3364@orcid.org>
 -->
-<html lang="en">
+<html lang="uk">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="description" content="Play Tango, a free sun and moon logic puzzle. Fill 4×4, 6×6 or 8×8 grids, each with exactly one solution. No sign-up, right in your browser.">
+<meta name="description" id="metaDescription" content="Грайте в Tango — безкоштовну логічну головоломку із сонцем і місяцем. Заповнюйте поля 4×4, 6×6 або 8×8, кожне має лише один розв’язок. Без реєстрації, просто у браузері.">
 <meta name="theme-color" content="#667eea">
-<title>Tango - Logic Puzzle Game</title>
+<title>Tango — логічна головоломка</title>
 <link rel="icon" id="favicon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23667eea'/%3E%3Ccircle cx='32' cy='32' r='20' fill='%23ffd166'/%3E%3Cpath d='M32 12a20 20 0 0 1 0 40z' fill='%232d2a5a'/%3E%3C/svg%3E">
 <style>
     :root {
@@ -115,6 +115,20 @@ Copyright (c) 2025-2026 Valentyn Kolesnikov <0009-0003-9608-3364@orcid.org>
     }
 
     .btn.danger { color: var(--error); }
+
+    /* Language switch */
+    .lang-switch { display: flex; }
+
+    .lang-switch .btn { padding-inline: 9px; }
+
+    .lang-switch .btn:first-child { border-radius: 8px 0 0 8px; }
+
+    .lang-switch .btn:last-child {
+        border-left: 0;
+        border-radius: 0 8px 8px 0;
+    }
+
+    .lang-switch .btn:focus-visible { z-index: 1; }
 
     /* Player name */
     .player-row {
@@ -291,6 +305,8 @@ Copyright (c) 2025-2026 Valentyn Kolesnikov <0009-0003-9608-3364@orcid.org>
 
     dialog::backdrop { background: rgba(10, 10, 30, 0.6); }
 
+    .confirm-dialog { width: min(380px, calc(100vw - 24px)); }
+
     .dialog-body {
         padding: 22px;
         display: grid;
@@ -298,6 +314,7 @@ Copyright (c) 2025-2026 Valentyn Kolesnikov <0009-0003-9608-3364@orcid.org>
     }
 
     .dialog-body h3 { font-size: 1rem; }
+    .dialog-body p { line-height: 1.45; }
 
     .dialog-body ul {
         padding-left: 20px;
@@ -311,6 +328,8 @@ Copyright (c) 2025-2026 Valentyn Kolesnikov <0009-0003-9608-3364@orcid.org>
         grid-template-columns: 1fr 1fr;
         gap: 10px;
     }
+
+    .dialog-actions .btn { white-space: normal; }
 
     .field { display: grid; gap: 6px; font-weight: 600; font-size: 0.9rem; }
 
@@ -336,8 +355,12 @@ Copyright (c) 2025-2026 Valentyn Kolesnikov <0009-0003-9608-3364@orcid.org>
 
     @media (max-width: 480px) {
         .container { gap: 8px; padding: 10px; }
-        .controls { gap: 5px; }
-        .controls .btn { font-size: 0.8rem; }
+        .header { gap: 6px; }
+        .header img, .scores-text { display: none; }
+        .header h1 { font-size: 1.3rem; }
+        .difficulty .btn { font-size: 0.8rem; }
+        .controls { gap: 5px; grid-template-columns: repeat(5, auto); }
+        .controls .btn { font-size: 0.75rem; padding-inline: 2px; }
         .board { --gap: 4px; }
     }
 
@@ -351,97 +374,115 @@ Copyright (c) 2025-2026 Valentyn Kolesnikov <0009-0003-9608-3364@orcid.org>
     <header class="header">
         <img id="logo" alt="">
         <h1>TANGO</h1>
-        <button class="btn" id="rulesBtn">Rules</button>
-        <button class="btn" id="scoresBtn">🏆 Scores</button>
+        <div class="lang-switch" role="group" aria-label="Мова" data-i18n-aria="language">
+            <button class="btn" data-lang="uk" title="Українська" aria-pressed="true">UK</button>
+            <button class="btn" data-lang="en" title="English" aria-pressed="false">EN</button>
+        </div>
+        <button class="btn" id="rulesBtn" data-i18n="rules">Правила</button>
+        <button class="btn" id="scoresBtn" aria-label="Рекорди" data-i18n-aria="scores">🏆 <span class="scores-text" data-i18n="scores">Рекорди</span></button>
     </header>
 
     <label class="player-row">
-        Player
+        <span data-i18n="player">Гравець</span>
         <input class="name-input" id="playerName" type="text" maxlength="20"
-               placeholder="Your name (optional)" autocomplete="nickname" spellcheck="false">
+               placeholder="Ваше ім’я (необов’язково)" data-i18n-placeholder="namePlaceholder"
+               autocomplete="nickname" spellcheck="false">
     </label>
 
-    <div class="difficulty" role="group" aria-label="Difficulty">
-        <button class="btn" data-difficulty="easy">Easy 4×4</button>
-        <button class="btn" data-difficulty="medium">Medium 6×6</button>
-        <button class="btn" data-difficulty="hard">Hard 8×8</button>
+    <div class="difficulty" role="group" aria-label="Складність" data-i18n-aria="difficulty">
+        <button class="btn" data-difficulty="easy"><span data-i18n="easy">Легко</span> 4×4</button>
+        <button class="btn" data-difficulty="medium"><span data-i18n="medium">Середньо</span> 6×6</button>
+        <button class="btn" data-difficulty="hard"><span data-i18n="hard">Складно</span> 8×8</button>
     </div>
 
     <dl class="stats">
-        <div><dt>Time</dt><dd id="timer">0:00</dd></div>
-        <div><dt>Moves</dt><dd id="moves">0</dd></div>
-        <div><dt>Filled</dt><dd id="filled">0%</dd></div>
+        <div><dt data-i18n="time">Час</dt><dd id="timer">0:00</dd></div>
+        <div><dt data-i18n="moves">Ходи</dt><dd id="moves">0</dd></div>
+        <div><dt data-i18n="filled">Заповнено</dt><dd id="filled">0%</dd></div>
     </dl>
 
     <div class="status" id="status" role="status"></div>
 
     <div class="game-area">
-        <div class="board" id="board" role="group" aria-label="Puzzle board"></div>
+        <div class="board" id="board" role="group" aria-label="Ігрове поле" data-i18n-aria="board"></div>
     </div>
 
     <div class="controls">
-        <button class="btn" id="undoBtn">Undo</button>
-        <button class="btn" id="resetBtn">Reset</button>
-        <button class="btn" id="hintBtn">Hint</button>
-        <button class="btn" id="checkBtn">Check</button>
-        <button class="btn primary" id="newBtn">New</button>
+        <button class="btn" id="undoBtn" data-i18n="undo">Назад</button>
+        <button class="btn" id="resetBtn" data-i18n="reset">Скинути</button>
+        <button class="btn" id="hintBtn" data-i18n="hint">Підказка</button>
+        <button class="btn" id="checkBtn" data-i18n="check">Перевірити</button>
+        <button class="btn primary" id="newBtn" data-i18n="newGame">Нова</button>
     </div>
 </main>
 
 <dialog id="rulesDialog" aria-labelledby="rulesTitle">
     <div class="dialog-body">
-        <h2 id="rulesTitle">How to play</h2>
-        <p>Fill every cell with a sun ☀️ or a moon 🌙.</p>
+        <h2 id="rulesTitle" data-i18n="howToPlay">Як грати</h2>
+        <p data-i18n="ruleGoal">Заповніть кожну клітинку сонцем ☀️ або місяцем 🌙.</p>
         <ul>
-            <li>No more than 2 of the same symbol in a row, across or down.</li>
-            <li>Each row and column has equal numbers of suns and moons.</li>
-            <li><strong>=</strong> between two cells means they match.</li>
-            <li><strong>×</strong> between two cells means they differ.</li>
+            <li data-i18n="ruleTriple">Не більше 2 однакових символів поспіль по горизонталі чи вертикалі.</li>
+            <li data-i18n="ruleBalance">У кожному рядку й стовпці порівну сонць і місяців.</li>
+            <li><strong>=</strong> <span data-i18n="ruleSame">між двома клітинками означає, що вони однакові.</span></li>
+            <li><strong>×</strong> <span data-i18n="ruleDifferent">між двома клітинками означає, що вони різні.</span></li>
         </ul>
-        <h3>Controls</h3>
+        <h3 data-i18n="controls">Керування</h3>
         <ul>
-            <li>Click or tap to cycle: empty, sun, moon. Right-click cycles backward.</li>
-            <li>Keyboard: arrows to move, S for sun, M for moon, Delete to clear, Ctrl+Z to undo.</li>
-            <li>Shaded cells are clues and cannot be changed.</li>
-            <li>Broken rules are outlined in red after a short pause.</li>
-            <li>Hint fixes a wrong cell first, or fills an empty one.</li>
+            <li data-i18n="controlClick">Натискайте, щоб змінювати: порожньо, сонце, місяць. Права кнопка миші — у зворотному порядку.</li>
+            <li data-i18n="controlKeys">Клавіатура: стрілки — рух, S — сонце, M — місяць, Delete — очистити, Ctrl+Z — скасувати хід.</li>
+            <li data-i18n="controlClues">Затінені клітинки — це підказки умови, їх не можна змінити.</li>
+            <li data-i18n="controlErrors">Порушення правил обводяться червоним після короткої паузи.</li>
+            <li data-i18n="controlHint">Підказка спершу виправляє хибну клітинку, а якщо таких немає — заповнює порожню.</li>
         </ul>
-        <button class="btn primary" data-close>Got it</button>
+        <button class="btn primary" data-close data-i18n="gotIt">Зрозуміло</button>
     </div>
 </dialog>
 
 <dialog id="scoresDialog" aria-labelledby="scoresTitle">
     <div class="dialog-body">
-        <h2 id="scoresTitle">Leaderboard</h2>
-        <div class="tabs" role="group" aria-label="Leaderboard difficulty">
-            <button class="btn" data-tab="easy">Easy</button>
-            <button class="btn" data-tab="medium">Medium</button>
-            <button class="btn" data-tab="hard">Hard</button>
+        <h2 id="scoresTitle" data-i18n="leaderboard">Таблиця рекордів</h2>
+        <div class="tabs" role="group" aria-label="Складність" data-i18n-aria="difficulty">
+            <button class="btn" data-tab="easy" data-i18n="easy">Легко</button>
+            <button class="btn" data-tab="medium" data-i18n="medium">Середньо</button>
+            <button class="btn" data-tab="hard" data-i18n="hard">Складно</button>
         </div>
         <ol class="scores" id="scoreList"></ol>
         <div class="dialog-actions">
-            <button class="btn danger" id="clearScoresBtn">Clear all scores</button>
-            <button class="btn primary" data-close>Close</button>
+            <button class="btn danger" id="clearScoresBtn" data-i18n="clearScores">Очистити рекорди</button>
+            <button class="btn primary" data-close data-i18n="close">Закрити</button>
         </div>
     </div>
 </dialog>
 
 <dialog id="winDialog" aria-labelledby="winTitle">
     <div class="dialog-body">
-        <h2 id="winTitle">🎉 Puzzle solved!</h2>
+        <h2 id="winTitle" data-i18n="winTitle">🎉 Головоломку розв’язано!</h2>
         <dl class="stats">
-            <div><dt>Time</dt><dd id="finalTime"></dd></div>
-            <div><dt>Moves</dt><dd id="finalMoves"></dd></div>
-            <div><dt>Hints</dt><dd id="finalHints"></dd></div>
+            <div><dt data-i18n="time">Час</dt><dd id="finalTime"></dd></div>
+            <div><dt data-i18n="moves">Ходи</dt><dd id="finalMoves"></dd></div>
+            <div><dt data-i18n="hints">Підказки</dt><dd id="finalHints"></dd></div>
         </dl>
         <label class="field">
-            Name for the leaderboard (optional)
+            <span data-i18n="winName">Ім’я для таблиці рекордів (необов’язково)</span>
             <input class="name-input" id="winName" type="text" maxlength="20"
-                   placeholder="Player" autocomplete="nickname" spellcheck="false">
+                   placeholder="Гравець" data-i18n-placeholder="player"
+                   autocomplete="nickname" spellcheck="false">
         </label>
         <div class="dialog-actions">
-            <button class="btn" id="viewScoresBtn">View scores</button>
-            <button class="btn primary" id="playAgainBtn">Play again</button>
+            <button class="btn" id="viewScoresBtn" data-i18n="viewScores">Рекорди</button>
+            <button class="btn primary" id="playAgainBtn" data-i18n="playAgain">Грати ще</button>
+        </div>
+    </div>
+</dialog>
+
+<dialog id="confirmDialog" class="confirm-dialog" role="alertdialog"
+        aria-labelledby="confirmTitle" aria-describedby="confirmText">
+    <div class="dialog-body">
+        <h2 id="confirmTitle"></h2>
+        <p id="confirmText"></p>
+        <div class="dialog-actions">
+            <button class="btn" data-close data-i18n="cancel">Скасувати</button>
+            <button class="btn" id="confirmYesBtn"></button>
         </div>
     </div>
 </dialog>
@@ -452,7 +493,6 @@ Copyright (c) 2025-2026 Valentyn Kolesnikov <0009-0003-9608-3364@orcid.org>
 
     const EMPTY = 0, SUN = 1, MOON = 2;
     const SYMBOL = ['', '☀️', '🌙'];
-    const SYMBOL_NAME = ['empty', 'sun', 'moon'];
 
     const LEVELS = {
         easy:   { size: 4, marks: 4,  remove: 11 },
@@ -463,8 +503,11 @@ Copyright (c) 2025-2026 Valentyn Kolesnikov <0009-0003-9608-3364@orcid.org>
     const KEYS = {
         game: 'tangoGameState',
         scores: 'tangoLeaderboard',
-        name: 'tangoPlayerName'
+        name: 'tangoPlayerName',
+        lang: 'tangoLanguage'
     };
+
+    const DEFAULT_LANG = 'uk';
 
     const $ = id => document.getElementById(id);
 
@@ -472,8 +515,199 @@ Copyright (c) 2025-2026 Valentyn Kolesnikov <0009-0003-9608-3364@orcid.org>
     let runningSince = null;
     let conflictTimer = null;
     let statusTimer = null;
+    let currentStatus = null;
     let scoreTab = 'easy';
     let latestScoreId = null;
+    let lang = DEFAULT_LANG;
+
+    /* ---------- Translations ---------- */
+
+    // Picks the plural form, e.g. 1 хід, 2 ходи, 5 ходів.
+    const plural = (locale, n, forms) =>
+        `${n} ${forms[new Intl.PluralRules(locale).select(n)] ?? forms.other}`;
+
+    const STRINGS = {
+        uk: {
+            pageTitle: 'Tango — логічна головоломка',
+            pageDescription: 'Грайте в Tango — безкоштовну логічну головоломку із сонцем і місяцем. Заповнюйте поля 4×4, 6×6 або 8×8, кожне має лише один розв’язок. Без реєстрації, просто у браузері.',
+            language: 'Мова',
+            rules: 'Правила',
+            scores: 'Рекорди',
+            player: 'Гравець',
+            namePlaceholder: 'Ваше ім’я (необов’язково)',
+            difficulty: 'Складність',
+            easy: 'Легко',
+            medium: 'Середньо',
+            hard: 'Складно',
+            time: 'Час',
+            moves: 'Ходи',
+            filled: 'Заповнено',
+            hints: 'Підказки',
+            board: 'Ігрове поле',
+            undo: 'Назад',
+            reset: 'Скинути',
+            hint: 'Підказка',
+            check: 'Перевірити',
+            newGame: 'Нова',
+
+            howToPlay: 'Як грати',
+            ruleGoal: 'Заповніть кожну клітинку сонцем ☀️ або місяцем 🌙.',
+            ruleTriple: 'Не більше 2 однакових символів поспіль по горизонталі чи вертикалі.',
+            ruleBalance: 'У кожному рядку й стовпці порівну сонць і місяців.',
+            ruleSame: 'між двома клітинками означає, що вони однакові.',
+            ruleDifferent: 'між двома клітинками означає, що вони різні.',
+            controls: 'Керування',
+            controlClick: 'Натискайте, щоб змінювати: порожньо, сонце, місяць. Права кнопка миші — у зворотному порядку.',
+            controlKeys: 'Клавіатура: стрілки — рух, S — сонце, M — місяць, Delete — очистити, Ctrl+Z — скасувати хід.',
+            controlClues: 'Затінені клітинки — це підказки умови, їх не можна змінити.',
+            controlErrors: 'Порушення правил обводяться червоним після короткої паузи.',
+            controlHint: 'Підказка спершу виправляє хибну клітинку, а якщо таких немає — заповнює порожню.',
+            gotIt: 'Зрозуміло',
+
+            leaderboard: 'Таблиця рекордів',
+            clearScores: 'Очистити рекорди',
+            close: 'Закрити',
+            noScores: 'Рекордів ще немає. Розв’яжіть головоломку, щоб додати перший.',
+            withinDay: 'Протягом останньої доби',
+            daysAgo: n => `${plural('uk', n, { one: 'день', few: 'дні', many: 'днів', other: 'дня' })} тому`,
+            moveCount: n => plural('uk', n, { one: 'хід', few: 'ходи', many: 'ходів', other: 'ходу' }),
+            hintCount: n => plural('uk', n, { one: 'підказка', few: 'підказки', many: 'підказок', other: 'підказки' }),
+
+            winTitle: '🎉 Головоломку розв’язано!',
+            winName: 'Ім’я для таблиці рекордів (необов’язково)',
+            viewScores: 'Рекорди',
+            playAgain: 'Грати ще',
+
+            cancel: 'Скасувати',
+            leaveTitle: 'Почати нову гру?',
+            leaveText: 'Поточну головоломку не завершено. Ваш поступ буде втрачено.',
+            leaveYes: 'Почати нову',
+            clearTitle: 'Очистити рекорди?',
+            clearText: 'Буде видалено результати для всіх рівнів складності. Цю дію не можна скасувати.',
+            clearYes: 'Очистити',
+
+            statusReset: 'Ваші ходи очищено. Кнопка «Назад» поверне їх.',
+            statusHintFixed: 'Підказка: хибну клітинку виправлено.',
+            statusHintFilled: 'Підказка: клітинку заповнено.',
+            statusConflicts: 'Обведені клітинки порушують правила.',
+            statusNoConflicts: n => `Порушень поки немає. Залишилося клітинок: ${n}.`,
+            statusSolved: 'Розв’язано! Натисніть «Нова», щоб зіграти ще.',
+
+            cellPosition: (row, column) => `Рядок ${row}, стовпець ${column}`,
+            symbolNames: ['порожньо', 'сонце', 'місяць'],
+            locked: 'зафіксовано',
+            sides: { right: 'праворуч', left: 'ліворуч', above: 'зверху', below: 'знизу' },
+            sameAs: side => `збігається з клітинкою ${side}`,
+            differentFrom: side => `відрізняється від клітинки ${side}`
+        },
+        en: {
+            pageTitle: 'Tango - Logic Puzzle Game',
+            pageDescription: 'Play Tango, a free sun and moon logic puzzle. Fill 4×4, 6×6 or 8×8 grids, each with exactly one solution. No sign-up, right in your browser.',
+            language: 'Language',
+            rules: 'Rules',
+            scores: 'Scores',
+            player: 'Player',
+            namePlaceholder: 'Your name (optional)',
+            difficulty: 'Difficulty',
+            easy: 'Easy',
+            medium: 'Medium',
+            hard: 'Hard',
+            time: 'Time',
+            moves: 'Moves',
+            filled: 'Filled',
+            hints: 'Hints',
+            board: 'Puzzle board',
+            undo: 'Undo',
+            reset: 'Reset',
+            hint: 'Hint',
+            check: 'Check',
+            newGame: 'New',
+
+            howToPlay: 'How to play',
+            ruleGoal: 'Fill every cell with a sun ☀️ or a moon 🌙.',
+            ruleTriple: 'No more than 2 of the same symbol in a row, across or down.',
+            ruleBalance: 'Each row and column has equal numbers of suns and moons.',
+            ruleSame: 'between two cells means they match.',
+            ruleDifferent: 'between two cells means they differ.',
+            controls: 'Controls',
+            controlClick: 'Click or tap to cycle: empty, sun, moon. Right-click cycles backward.',
+            controlKeys: 'Keyboard: arrows to move, S for sun, M for moon, Delete to clear, Ctrl+Z to undo.',
+            controlClues: 'Shaded cells are clues and cannot be changed.',
+            controlErrors: 'Broken rules are outlined in red after a short pause.',
+            controlHint: 'Hint fixes a wrong cell first, or fills an empty one.',
+            gotIt: 'Got it',
+
+            leaderboard: 'Leaderboard',
+            clearScores: 'Clear all scores',
+            close: 'Close',
+            noScores: 'No scores yet. Solve a puzzle to add one.',
+            withinDay: 'Within the last day',
+            daysAgo: n => `${plural('en', n, { one: 'day', other: 'days' })} ago`,
+            moveCount: n => plural('en', n, { one: 'move', other: 'moves' }),
+            hintCount: n => plural('en', n, { one: 'hint', other: 'hints' }),
+
+            winTitle: '🎉 Puzzle solved!',
+            winName: 'Name for the leaderboard (optional)',
+            viewScores: 'View scores',
+            playAgain: 'Play again',
+
+            cancel: 'Cancel',
+            leaveTitle: 'Start a new game?',
+            leaveText: 'This puzzle is not finished. Your progress will be lost.',
+            leaveYes: 'Start new',
+            clearTitle: 'Clear all scores?',
+            clearText: 'Scores for all difficulties will be deleted. This cannot be undone.',
+            clearYes: 'Clear',
+
+            statusReset: 'Your entries were cleared. Undo brings them back.',
+            statusHintFixed: 'Hint: a wrong cell was corrected.',
+            statusHintFilled: 'Hint: a cell was filled in.',
+            statusConflicts: 'The outlined cells break a rule.',
+            statusNoConflicts: n =>
+                `No broken rules so far. ${plural('en', n, { one: 'cell', other: 'cells' })} left.`,
+            statusSolved: 'Solved! Press New for another puzzle.',
+
+            cellPosition: (row, column) => `Row ${row}, column ${column}`,
+            symbolNames: ['empty', 'sun', 'moon'],
+            locked: 'locked',
+            sides: { right: 'right', left: 'left', above: 'above', below: 'below' },
+            sameAs: side => `same as cell ${side}`,
+            differentFrom: side => `different from cell ${side}`
+        }
+    };
+
+    function t(key, ...args) {
+        const value = STRINGS[lang][key];
+        return typeof value === 'function' ? value(...args) : value;
+    }
+
+    function applyLanguage() {
+        document.documentElement.lang = lang;
+        document.title = t('pageTitle');
+        $('metaDescription').content = t('pageDescription');
+
+        document.querySelectorAll('[data-i18n]').forEach(el => {
+            el.textContent = t(el.dataset.i18n);
+        });
+        document.querySelectorAll('[data-i18n-placeholder]').forEach(el => {
+            el.placeholder = t(el.dataset.i18nPlaceholder);
+        });
+        document.querySelectorAll('[data-i18n-aria]').forEach(el => {
+            el.setAttribute('aria-label', t(el.dataset.i18nAria));
+        });
+        document.querySelectorAll('[data-lang]').forEach(btn =>
+            btn.setAttribute('aria-pressed', btn.dataset.lang === lang));
+
+        showStatus();
+        if (state) render();
+    }
+
+    function setLanguage(next) {
+        if (next === lang) return;
+        lang = next;
+        store.set(KEYS.lang, lang);
+        applyLanguage();
+    }
 
     /* ---------- Storage ---------- */
 
@@ -625,11 +859,23 @@ Copyright (c) 2025-2026 Valentyn Kolesnikov <0009-0003-9608-3364@orcid.org>
 
     /* ---------- Rendering ---------- */
 
-    function setStatus(text, type = '', duration = 3000) {
+    // The key is kept, so a visible message can change language.
+    function showStatus() {
+        $('status').textContent = currentStatus ? t(currentStatus.key, ...currentStatus.args) : '';
+        $('status').className = `status ${currentStatus?.type ?? ''}`;
+    }
+
+    function clearStatus() {
         clearTimeout(statusTimer);
-        $('status').textContent = text;
-        $('status').className = `status ${type}`;
-        if (duration) statusTimer = setTimeout(() => setStatus('', '', 0), duration);
+        currentStatus = null;
+        showStatus();
+    }
+
+    function setStatus(key, type = '', duration = 3000, ...args) {
+        clearTimeout(statusTimer);
+        currentStatus = { key, type, args };
+        showStatus();
+        if (duration) statusTimer = setTimeout(clearStatus, duration);
     }
 
     const isLocked = i => state.clues[i] !== EMPTY || state.hinted.includes(i);
@@ -661,15 +907,15 @@ Copyright (c) 2025-2026 Valentyn Kolesnikov <0009-0003-9608-3364@orcid.org>
     function describeCell(i) {
         const n = state.size;
         const parts = [
-            `Row ${Math.floor(i / n) + 1}, column ${i % n + 1}`,
-            SYMBOL_NAME[state.grid[i]]
+            t('cellPosition', Math.floor(i / n) + 1, i % n + 1),
+            t('symbolNames')[state.grid[i]]
         ];
-        if (isLocked(i)) parts.push('locked');
+        if (isLocked(i)) parts.push(t('locked'));
         for (const m of state.marks) {
             if (m.a !== i && m.b !== i) continue;
             const across = m.b === m.a + 1;
             const side = m.a === i ? (across ? 'right' : 'below') : (across ? 'left' : 'above');
-            parts.push(`${m.same ? 'same as' : 'different from'} cell ${side}`);
+            parts.push(t(m.same ? 'sameAs' : 'differentFrom', t('sides')[side]));
         }
         return parts.join(', ');
     }
@@ -743,6 +989,25 @@ Copyright (c) 2025-2026 Valentyn Kolesnikov <0009-0003-9608-3364@orcid.org>
         });
     }
 
+    /* ---------- Confirmation popup ---------- */
+
+    // Resolves to true only when the action button is pressed.
+    // Cancel, Esc and a click outside all resolve to false.
+    function askConfirm({ title, text, yes, danger = false }) {
+        const dialog = $('confirmDialog');
+        $('confirmTitle').textContent = t(title);
+        $('confirmText').textContent = t(text);
+        $('confirmYesBtn').textContent = t(yes);
+        $('confirmYesBtn').className = `btn ${danger ? 'danger' : 'primary'}`;
+
+        return new Promise(resolve => {
+            dialog.returnValue = '';
+            dialog.addEventListener('close',
+                () => resolve(dialog.returnValue === 'yes'), { once: true });
+            dialog.showModal();
+        });
+    }
+
     /* ---------- Game actions ---------- */
 
     function save() {
@@ -791,7 +1056,7 @@ Copyright (c) 2025-2026 Valentyn Kolesnikov <0009-0003-9608-3364@orcid.org>
         state.history.push(state.grid.slice());
         state.grid = cleared;
         afterChange();
-        setStatus('Your entries were cleared. Undo brings them back.');
+        setStatus('statusReset');
     }
 
     function hint() {
@@ -807,7 +1072,7 @@ Copyright (c) 2025-2026 Valentyn Kolesnikov <0009-0003-9608-3364@orcid.org>
         state.history.forEach(old => { old[i] = solution[i]; });
         state.hinted.push(i);
         state.moves++;
-        setStatus(wrong.length ? 'Hint: a wrong cell was corrected.' : 'Hint: a cell was filled in.');
+        setStatus(wrong.length ? 'statusHintFixed' : 'statusHintFilled');
         afterChange();
     }
 
@@ -815,16 +1080,14 @@ Copyright (c) 2025-2026 Valentyn Kolesnikov <0009-0003-9608-3364@orcid.org>
         const bad = findConflicts();
         paintConflicts(bad);
         if (bad.size) {
-            setStatus('The outlined cells break a rule.', 'error');
+            setStatus('statusConflicts', 'error');
         } else {
             const left = state.grid.filter(v => v === EMPTY).length;
-            setStatus(`No broken rules so far. ${left} ${left === 1 ? 'cell' : 'cells'} left.`, 'success');
+            setStatus('statusNoConflicts', 'success', 3000, left);
         }
     }
 
-    function newGame(difficulty = state.difficulty) {
-        if (state && !state.solved && state.moves > 0 &&
-            !confirm('Leave this puzzle and start a new one?')) return;
+    function startGame(difficulty) {
         clearTimeout(conflictTimer);
         runningSince = null;
         state = createPuzzle(difficulty);
@@ -832,7 +1095,15 @@ Copyright (c) 2025-2026 Valentyn Kolesnikov <0009-0003-9608-3364@orcid.org>
         resumeTimer();
         render();
         save();
-        setStatus('', '', 0);
+        clearStatus();
+    }
+
+    async function newGame(difficulty = state.difficulty) {
+        const unfinished = !state.solved && state.moves > 0;
+        if (unfinished && !await askConfirm({
+            title: 'leaveTitle', text: 'leaveText', yes: 'leaveYes'
+        })) return;
+        startGame(difficulty);
     }
 
     function win() {
@@ -857,7 +1128,7 @@ Copyright (c) 2025-2026 Valentyn Kolesnikov <0009-0003-9608-3364@orcid.org>
         $('finalMoves').textContent = score.moves;
         $('finalHints').textContent = score.hints;
         $('winName').value = $('playerName').value;
-        setStatus('Solved! Press New for another puzzle.', 'success', 0);
+        setStatus('statusSolved', 'success', 0);
         $('winDialog').showModal();
     }
 
@@ -872,9 +1143,9 @@ Copyright (c) 2025-2026 Valentyn Kolesnikov <0009-0003-9608-3364@orcid.org>
 
     function friendlyDate(timestamp) {
         const days = Math.floor((Date.now() - timestamp) / 86400000);
-        if (days < 1) return 'Within the last day';
-        if (days < 30) return `${days} ${days === 1 ? 'day' : 'days'} ago`;
-        return new Date(timestamp).toLocaleDateString();
+        if (days < 1) return t('withinDay');
+        if (days < 30) return t('daysAgo', days);
+        return new Date(timestamp).toLocaleDateString(lang);
     }
 
     function element(tag, className, text) {
@@ -894,8 +1165,7 @@ Copyright (c) 2025-2026 Valentyn Kolesnikov <0009-0003-9608-3364@orcid.org>
             .slice(0, 10);
 
         if (!scores.length) {
-            $('scoreList').replaceChildren(
-                element('p', 'empty', 'No scores yet. Solve a puzzle to add one.'));
+            $('scoreList').replaceChildren(element('p', 'empty', t('noScores')));
             return;
         }
 
@@ -904,13 +1174,13 @@ Copyright (c) 2025-2026 Valentyn Kolesnikov <0009-0003-9608-3364@orcid.org>
             const row = document.createElement('li');
             if (s.id && s.id === latestScoreId) row.className = 'latest';
 
-            const who = element('div', 'score-name', s.name || 'Player');
+            const who = element('div', 'score-name', s.name || t('player'));
             who.append(element('div', 'small', friendlyDate(s.date)));
 
-            const hints = s.hints || 0;
+            const details = [t('moveCount', s.moves)];
+            if (s.hints) details.push(t('hintCount', s.hints));
             const result = element('div', 'score-time', formatTime(s.time));
-            result.append(element('div', 'small',
-                `${s.moves} moves${hints ? `, ${hints} ${hints === 1 ? 'hint' : 'hints'}` : ''}`));
+            result.append(element('div', 'small', details.join(', ')));
 
             row.append(element('div', '', ['🥇', '🥈', '🥉'][i] || `${i + 1}.`), who, result);
             return row;
@@ -947,6 +1217,11 @@ Copyright (c) 2025-2026 Valentyn Kolesnikov <0009-0003-9608-3364@orcid.org>
         setCell(i, (state.grid[i] + 2) % 3);
     });
 
+    // e.code keeps the letter shortcuts working on a Ukrainian keyboard layout.
+    const isLetter = (e, letter) =>
+        e.key.toLowerCase() === letter ||
+        (!/^[a-z]$/i.test(e.key) && e.code === `Key${letter.toUpperCase()}`);
+
     $('board').addEventListener('keydown', e => {
         const i = cellIndex(e.target);
         if (i < 0 || e.ctrlKey || e.metaKey || e.altKey) return;
@@ -957,15 +1232,15 @@ Copyright (c) 2025-2026 Valentyn Kolesnikov <0009-0003-9608-3364@orcid.org>
         else if (key === 'arrowright' && i % n < n - 1) focusCell(i + 1);
         else if (key === 'arrowup' && i >= n) focusCell(i - n);
         else if (key === 'arrowdown' && i + n < n * n) focusCell(i + n);
-        else if (key === 's') setCell(i, SUN);
-        else if (key === 'm') setCell(i, MOON);
+        else if (isLetter(e, 's')) setCell(i, SUN);
+        else if (isLetter(e, 'm')) setCell(i, MOON);
         else if (key === 'delete' || key === 'backspace') setCell(i, EMPTY);
         else if (!key.startsWith('arrow')) return;
         e.preventDefault();
     });
 
     document.addEventListener('keydown', e => {
-        const undoKey = (e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'z';
+        const undoKey = (e.ctrlKey || e.metaKey) && !e.shiftKey && isLetter(e, 'z');
         if (undoKey && !e.target.closest('input, dialog')) {
             e.preventDefault();
             undo();
@@ -979,6 +1254,9 @@ Copyright (c) 2025-2026 Valentyn Kolesnikov <0009-0003-9608-3364@orcid.org>
     $('newBtn').addEventListener('click', () => newGame());
     $('rulesBtn').addEventListener('click', () => $('rulesDialog').showModal());
     $('scoresBtn').addEventListener('click', openScores);
+
+    document.querySelectorAll('[data-lang]').forEach(btn =>
+        btn.addEventListener('click', () => setLanguage(btn.dataset.lang)));
 
     document.querySelectorAll('[data-difficulty]').forEach(btn =>
         btn.addEventListener('click', () => newGame(btn.dataset.difficulty)));
@@ -1009,8 +1287,13 @@ Copyright (c) 2025-2026 Valentyn Kolesnikov <0009-0003-9608-3364@orcid.org>
         openScores();
     });
 
-    $('clearScoresBtn').addEventListener('click', () => {
-        if (confirm('Clear scores for all difficulties? This cannot be undone.')) {
+    $('confirmYesBtn').addEventListener('click', () => $('confirmDialog').close('yes'));
+
+    $('clearScoresBtn').addEventListener('click', async () => {
+        const confirmed = await askConfirm({
+            title: 'clearTitle', text: 'clearText', yes: 'clearYes', danger: true
+        });
+        if (confirmed) {
             store.set(KEYS.scores, []);
             renderScores();
         }
@@ -1037,6 +1320,10 @@ Copyright (c) 2025-2026 Valentyn Kolesnikov <0009-0003-9608-3364@orcid.org>
     $('logo').src = $('favicon').href;
     $('playerName').value = String(store.get(KEYS.name, '')).slice(0, 20);
 
+    const savedLang = store.get(KEYS.lang, DEFAULT_LANG);
+    lang = Object.keys(STRINGS).includes(savedLang) ? savedLang : DEFAULT_LANG;
+    applyLanguage();
+
     const saved = store.get(KEYS.game, null);
     if (saved?.version === 2 && LEVELS[saved.difficulty] &&
         saved.grid?.length === saved.size ** 2) {
@@ -1045,9 +1332,9 @@ Copyright (c) 2025-2026 Valentyn Kolesnikov <0009-0003-9608-3364@orcid.org>
         resumeTimer();
         render();
         paintConflicts(findConflicts());
-        if (state.solved) setStatus('Solved! Press New for another puzzle.', 'success', 0);
+        if (state.solved) setStatus('statusSolved', 'success', 0);
     } else {
-        newGame('easy');
+        startGame('easy');
     }
 
     setInterval(showTime, 500);
